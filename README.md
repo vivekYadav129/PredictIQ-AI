@@ -6,7 +6,9 @@ A local-first, educational remaining useful life (RUL) analytics system for NASA
 
 ## Public portfolio demo
 
-The [cloud deployment guide](cloud_demo/README.md) explains how to publish the independently trained models and deploy a free Streamlit Community Cloud app using `cloud_demo/app.py`. This mode runs inference in-process and keeps visitor histories in their own sessions; the full FastAPI and database implementation remains available locally. The live URL will be added after deployment is verified.
+**[Open the live PredictIQ AI demo](https://predictiq-vivek.streamlit.app).** Choose a model, load sample sensor readings, and generate a prediction. XGBoost inference and the RUL chart were verified on the hosted app on 28 December 2026.
+
+The [cloud deployment guide](cloud_demo/README.md) explains how to publish the independently trained models and deploy the Streamlit Community Cloud app using `cloud_demo/app.py` (Python 3.11). This mode runs inference in-process and keeps visitor histories in their own sessions; the full FastAPI and database implementation remains available locally.
 
 ## What changed in this extension
 
@@ -53,6 +55,17 @@ Training generates features in memory directly from raw data, so a preprocessed 
 Models are saved as `models/PredictIQ Ridge - FD001.pkl` and `models/PredictIQ XGBoost - FD001.pkl`. Only the named PredictIQ model is replaced in subsequent runs; original upstream models are untouched. Use trusted local model artifacts only: joblib files can execute code when loaded.
 
 Reported metrics in `artifacts/predictiq_metrics/` reflect real execution. CV RMSE uses capped training targets; official test RMSE, MAE and NASA asymmetric score use uncapped actual targets. Do not compare unlike evaluation protocols, tune on the test set, or claim performance until your own training finishes. Repeatedly choosing models based on the official test results would make the test no longer a truly untouched benchmark.
+
+## Independently reproduced FD001 benchmark
+
+The training run used 100 engines, 20,131 usable training rows, 235 features, and three engine-grouped cross-validation folds. The official held-out test dataset contained 100 engines and 12,596 usable rows.
+
+| Model | CV RMSE (capped targets) | Test last-cycle RMSE | Test last-cycle MAE | Test NASA score | Test all-cycle RMSE |
+|---|---:|---:|---:|---:|---:|
+| Ridge (baseline) | 16.58 | 17.13 | 13.65 | 428.15 | 54.76 |
+| XGBoost (5 Optuna trials) | 15.37 | 16.51 | 12.22 | 430.75 | 55.12 |
+
+XGBoost had approximately 3.6% lower last-cycle RMSE and 10.5% lower last-cycle MAE than Ridge on this benchmark; Ridge performed slightly better on the NASA score and all-cycle RMSE. These are results for FD001, not a validated real-world maintenance system or a guarantee of generalization.
 
 Open the optional tracking UI in another terminal:
 ```powershell
