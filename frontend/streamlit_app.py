@@ -8,6 +8,7 @@ import requests
 import streamlit as st
 import plotly.express as px
 
+PUBLIC_DEMO = os.environ.get("PREDICTIQ_PUBLIC_DEMO", "") == "1"
 ROOT = os.environ.get("PREDICTIQ_API_URL", "http://127.0.0.1:8000").rstrip("/")
 SAMPLE = json.loads((Path(__file__).parent/"sample_data.json").read_text())
 
@@ -18,6 +19,9 @@ st.markdown("""<style>
 </style>""", unsafe_allow_html=True)
 
 def request(method, path, **kwargs):
+    if PUBLIC_DEMO:
+        from cloud_demo.adapter import dispatch
+        return dispatch(method, path, st.session_state, **kwargs)
     response = requests.request(method, f"{ROOT}{path}", timeout=(5,90), **kwargs)
     if not response.ok:
         try: detail = response.json().get("detail", response.reason)
@@ -87,24 +91,29 @@ def render_result(result):
 
 st.sidebar.title("PredictIQ AI")
 st.sidebar.caption("Engine health analytics")
-st.sidebar.markdown("**Backend**")
-st.sidebar.code(ROOT)
+st.sidebar.markdown("**Inference service**" if PUBLIC_DEMO else "**Backend**")
+if PUBLIC_DEMO:
+    st.sidebar.info("Hosted demo · in-process inference")
+else:
+    st.sidebar.code(ROOT)
 try:
     models=request("GET","/models")
-    st.sidebar.success("API connected")
+    st.sidebar.success("Demo ready" if PUBLIC_DEMO else "API connected")
 except (requests.RequestException, ValueError) as e:
     st.sidebar.error("API unavailable")
     st.error(str(e))
-    st.info("Start the FastAPI server from the project directory, then refresh.")
+    st.info("Check the owner’s deployment logs." if PUBLIC_DEMO else "Start the FastAPI server from the project directory, then refresh.")
     st.stop()
 
 st.title("Engine health dashboard")
 st.caption("Predict remaining useful life from simulated turbofan sensor readings.")
 st.caption("Portfolio research demonstration — not for operational aviation or maintenance decisions.")
+if PUBLIC_DEMO:
+    st.caption("Hosted demo: trusted, independently trained models only. History is private to this browser session and is not retained after the session ends.")
 prediction_tab,history_tab,metrics_tab=st.tabs(["Predict", "History", "Model evaluation"])
 with prediction_tab:
     if not models:
-        st.warning("No local models found. Restore trusted upstream models or train a PredictIQ model first.")
+        st.warning("The owner has not published the trained demo models yet." if PUBLIC_DEMO else "No local models found. Restore trusted upstream models or train a PredictIQ model first.")
     else:
         preferred=next((i for i,m in enumerate(models) if m.startswith("PredictIQ XGBoost")),0)
         a,b,c=st.columns([2,1,1])
@@ -124,7 +133,7 @@ with prediction_tab:
                     st.session_state.pop("prediction",None)
                     st.error(str(e))
         else:
-            uploaded=st.file_uploader("Upload a C-MAPSS sensor file",type=["csv","txt"],help="26 columns; selected engine must have at least six consecutive cycles.")
+            uploaded=st.file_uploader("Upload a C-MAPSS sensor file",type=["csv","txt"],help="26 columns; selected engine must have at least six consecutive cycles. Public demo limit: 2 MiB and 5,000 rows." if PUBLIC_DEMO else "26 columns; selected engine must have at least six consecutive cycles.")
             if st.button("Predict remaining life",type="primary",disabled=uploaded is None):
                 try:
                     with st.spinner("Running local inference…"):
@@ -138,6 +147,8 @@ with prediction_tab:
         render_result(st.session_state["prediction"])
 with history_tab:
     st.subheader("Recent predictions")
+    if PUBLIC_DEMO:
+        st.caption("Only predictions made in this session are shown.")
     if st.button("Refresh history"): pass
     try:
         history=pd.DataFrame(request("GET","/history"))
