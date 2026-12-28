@@ -4,6 +4,10 @@ A local-first, educational remaining useful life (RUL) analytics system for NASA
 
 **Not for actual aircraft operations, maintenance decisions or airworthiness certification.** Risk bands are illustrative and do not represent validated probabilities.
 
+## Public portfolio demo
+
+The [cloud deployment guide](cloud_demo/README.md) explains how to publish the independently trained models and deploy a free Streamlit Community Cloud app using `cloud_demo/app.py`. This mode runs inference in-process and keeps visitor histories in their own sessions; the full FastAPI and database implementation remains available locally. The live URL will be added after deployment is verified.
+
 ## What changed in this extension
 
 - CPU-first training using consistent package imports and explicit model/dataset arguments; Ridge, XGBoost, LightGBM, RandomForest.
