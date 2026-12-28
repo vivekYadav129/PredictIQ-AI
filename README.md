@@ -1,236 +1,101 @@
-# Predictive Maintenance for Aircraft Engines (NASA CMAPSS)
-### End-to-End MLOps Pipeline for Remaining Useful Life (RUL) Prediction
+# PredictIQ AI
 
+A local-first, educational remaining useful life (RUL) analytics system for NASA C-MAPSS simulated turbofan engines. This is an attributed extension of [Ajaz Hussain Siddiqui's cmapss-rul-mlops](https://github.com/ajazhussainsiddiqui/cmapss-rul-mlops). Original MIT license is retained in LICENSE; the original README is preserved in UPSTREAM_README.md.
 
+**Not for actual aircraft operations, maintenance decisions or airworthiness certification.** Risk bands are illustrative and do not represent validated probabilities.
 
-[![Hugging Face](https://img.shields.io/badge/🤗_Hugging_Face-API_Deployed-yellow)](https://huggingface.co/spaces/ajazhussainsiddiqui/predictive-maintenance-cmapss)
-[![Streamlit](https://img.shields.io/badge/🎈Streamlit-Frontend-red)](https://jet-engine-rul.streamlit.app)
-![Docker](https://img.shields.io/badge/Docker-containerized-blue)
-![MLflow](https://img.shields.io/badge/MLflow-tracked-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-API-green)
-![Optuna](https://img.shields.io/badge/Optuna-hyperparameter--tuning-orange)
-![SHAP](https://img.shields.io/badge/SHAP-explainable--AI-yellow)
+## What changed in this extension
 
+- CPU-first training using consistent package imports and explicit model/dataset arguments; Ridge, XGBoost, LightGBM, RandomForest.
+- Grouped CV by engine; tune on training groups only, evaluate on the official test set after fitting. Train target cap is 125 cycles; reported test errors use uncapped actual RUL. No hidden three-cycle prediction correction and no promotion based on repeated test-set comparisons.
+- Save independently trained models under a separate `PredictIQ ...` name and log metrics, model and evaluation artifacts to MLflow. The original champion registry workflow is intentionally replaced with explicit local model selection.
+- Predict API validates complete schema, finite readings, duplicates and consecutive cycles for the selected engine; sorts and aligns output rows with features; supports CSV and whitespace-separated TXT. Limits file upload to 20 MiB and inference input to 100,000 rows.
+- Local Streamlit dashboard: RUL line, illustrative threshold bands, upward prediction consistency counter, raw SHAP contribution chart (optional tree model support), CSV and HTML reports.
+- Prediction summary history stored in SQLite by default, PostgreSQL optional. No sensor rows stored in history.
+- Explicit provenance, independently generated benchmark table, no copied performance claims.
 
+## Apply the update to your existing Windows clone
 
- **Production‑grade ML system** that predicts the **Remaining Useful Life (RUL)** of turbofan aircraft engines using NASA's CMAPSS dataset. Built with a MLOps stack featuring automated model versioning, model registry (champion/challenger), and real-time explainable AI.
+Keep your existing `data/`, `models/`, `.venv/`, and Git history. Make a backup or commit your changes first. Extract the supplied update archive to a separate directory and copy its contents into the existing project root. Do not delete the original data or models. The ZIP contains source only; no model weights or datasets.
 
+PowerShell (from project root; stop old servers before replacing code):
 
-
-
-> **Deployed**   
-[**Streamlit Frontend**](https://jet-engine-rul.streamlit.app) | [**FastAPI on Hugging Face**](https://ajazhussainsiddiqui-predictive-maintenance-cmapss.hf.space) | [**API Docs**](https://ajazhussainsiddiqui-predictive-maintenance-cmapss.hf.space/docs)  
-
----
-
-
-
-## Key Features
-
-### **Machine Learning Pipeline**
-- **Advanced Feature Engineering**: Rolling window statistics (5/10/30 cycles), lag features (1/3/5 steps), and rate-of-change calculations for time-series sensor data
-- **Multi-Model Support**: LightGBM, XGBoost, Random Forest, and Ridge Regression with automated hyperparameter tuning via **Optuna** (50 trials)
-- **Time-Aware Validation**: GroupKFold cross-validation ensuring no data leakage across engine units
-- **Custom Metrics**: NASA asymmetric scoring function (penalizes late predictions more heavily)
-
-### **MLOps & Infrastructure**
-- **Experiment Tracking**: Full MLflow integration with parameterized runs, artifact logging, and metric comparison
-- **Model Registry**: Champion/Challenger pattern with automated promotion based on NASA score performance
-- **API Layer**: FastAPI backend with async file processing, batch prediction endpoints, and SHAP value computation
-- **Interactive Frontend**: Streamlit dashboard for real-time predictions and model interpretation
-- **SHAP Integration**: Force plots, waterfall charts, summary plots, and heatmaps for global and local feature importance
-- **Model Interpretability**: Understanding why an engine is predicted to fail informs maintenance decisions
-
----
-
-## Tech Stack
-
-| Category | Technologies |
-|----------|-------------|
-| **Backend** | FastAPI, Pydantic, Uvicorn |
-| **ML/DL** | LightGBM, XGBoost, Scikit-Learn, SHAP |
-| **MLOps** | MLflow (Tracking + Registry), Optuna |
-| **Frontend** | Streamlit, Plotly, Matplotlib |
-
----
-
-
-## Performance Metrics / Result on test dataset
- 
-**Dataset: FD001** (Engine units with 1 failure mode, 1 operating condition)
-| Model      | RMSE (all) | RMSE (last cycle) | NASA Score |
-|------------|------------|-------------------|------------|
-| Ridge regression      | 16.14       | 15.83              | 350.25     |
-| XGBoost    | 15.64       | 15.05              | 343.86       |
-| LightGBM   | 15.70       | 14.79              | **317.28**   |
----
-
-**Dataset: FD002** (Engine units with 1 failure mode, 6 operating condition)  
-| Model      | RMSE (all) | RMSE (last cycle) | NASA Score |
-|------------|------------|-------------------|------------|
-| Ridge regression | 18.45       | 17.18              | 1172.88     |
-| XGBoost    | 17.64       | 15.63              | **986.37**       |
-| LightGBM   | 17.79       | 16.14              | 1132.95   |  
----
-
-**Dataset: FD003**  (Engine units with 2 failure mode, 1 operating condition) 
-| Model      | RMSE (all) | RMSE (last cycle) | NASA Score |
-|------------|------------|-------------------|------------|
-| Ridge regression | 15.91       | 15.98             | 425.71   |
-| XGBoost    | 12.29       | 14.23             | **325.57**    |
-| LightGBM   | 12.01       | 14.39             | 335.36   |  
----
-
-**Dataset: FD004**  (Engine units with 2 failure mode, 6 operating condition)  
-| Model      | RMSE (all) | RMSE (last cycle) | NASA Score |
-|------------|------------|-------------------|------------|
-| Ridge regression | 18.57       | 20.14              | 1822.89  |
-| XGBoost    | 15.72       | 17.04              | 1550.47  |
-| LightGBM   | 15.93       | 17.30              | **1544.55**  |
----
-*Lower NASA score is better – here late predictions are penalised more heavily than early.*
-
-
-
-## Architecture
-
-<img src="https://qvpcvxxhwlglgabzgpuq.supabase.co/storage/v1/object/public/media/uploads/0.7029195421235539.png" width="700">
-
-
-**Working Steps Diagram (Mermaid)**  
-
-```mermaid
-graph LR
-    A[Data] --> B[Feature Engineering]
-    B --> C[Train Model]
-    C --> D{Challenger Registered}
-    
-    D -->|Evaluate| E{NASA Score Better?}
-    E -->|Yes| F[Promote to Champion]
-    E -->|No| G[Keep Current Champion]
-    
-    F --> H[Production API]
-    G --> H
-    
-    H --> I[Streamlit UI]
-    H --> J[SHAP Explanations]
-
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest discover -s tests -v
 ```
 
-
-### Deployment infrastructure Stack
-| Component | Platform | Purpose |
-|-----------|----------|---------|
-| **ML API** | Hugging Face Spaces | FastAPI backend with large CPU inference |
-| **Frontend** | Streamlit Cloud | Interactive dashboard & SHAP visualizations |
-| **Model Registry** | MLflow (SQLite) | Local tracking, portable to cloud |
-
-
-
-## Why This Project Matters
-**Business Context**: Unplanned aircraft engine failures cost airlines $50K-$100K per hour of downtime. 
-This system enables **condition-based maintenance**, reducing unnecessary part replacements by predicting failures 30+ cycles in advance.
-
-## System Architecture Highlights
-- **Data Pipeline**: Handles 3 settings 21 sensors × 100 engines with automated feature drift detection
-- **Latency**: <200ms prediction latency via FastAPI async endpoints
-- **Explainability**: SHAP values provide maintenance engineers with failure root-cause analysis
-
-## Exploratory Data Analysis & Prototyping
-
-If you want to understand the mathematical and analytical decisions behind the pipeline, check out the notebooks:
-
-* [**`01_eda.ipynb`**](./notebooks/01_eda.ipynb): Raw data inspection, sensor correlation analysis, and identifying low-variance features.
-* [**`02_feature_engineering.ipynb`**](./notebooks/02_feature_engineering.ipynb): Logic for rolling window statistics, lag steps, and rate-of-change degradation capture.
-* [**`03_modeling.ipynb`**](./notebooks/03_modeling.ipynb): Baseline Decision Tree training, metric definitions (NASA Asymmetric Score), and initial SHAP interpretability.
-
-
-## Quick Start
-
-### Prerequisites
-```bash
-Python 3.11  
-Docker & Docker Compose (for API containerization)  
-CUDA (optional, for GPU training)  
+If starting fresh, install 64-bit Python 3.11 and use `py -3.11 -m venv .venv`. Obtain C-MAPSS data from its authorized source or retain the data already in your original clone. Expected layout:
 ```
-**Hardware:** CUDA-enable GPU used here (training uses `device: cuda`). For CPU-only remove `device: cuda` in `train.py` from XGBoost section.
+data/raw/CMAPSSData/train_FD001.txt
+data/raw/CMAPSSData/test_FD001.txt
+data/raw/CMAPSSData/RUL_FD001.txt
+```
+Other FD datasets have corresponding filenames. Use dataset terms and cite NASA.
 
-### Installation & Local Setup
+## Train independently
 
-#### 1. Clone repository
-```bash
-git clone https://github.com/ajazhussainsiddiqui/cmapss-rul-mlops.git 
-cd cmapss-rul-mlops
+Run the following from the repository root. Start with a quick fixed Ridge baseline, then tuned XGBoost.
 
+```powershell
+python -m src.train --dataset FD001 --model Ridge --trials 0 --folds 3
+python -m src.train --dataset FD001 --model XGBoost --trials 5 --folds 3
 ```
 
-#### 2. Data Preparation
+Training generates features in memory directly from raw data, so a preprocessed CSV is optional. To inspect the feature table separately: `python -m src.feature_engineering`.
 
-- Download the NASA CMAPSS Jet Engine Simulated Data (https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data) or 
-  use it from data/raw/CMAPSS folder.
-- Place the .txt files into data/raw/CMAPSSData/.
+Models are saved as `models/PredictIQ Ridge - FD001.pkl` and `models/PredictIQ XGBoost - FD001.pkl`. Only the named PredictIQ model is replaced in subsequent runs; original upstream models are untouched. Use trusted local model artifacts only: joblib files can execute code when loaded.
 
-#### 3. Install dependencies
-```bash
-pip install -r requirements.txt
+Reported metrics in `artifacts/predictiq_metrics/` reflect real execution. CV RMSE uses capped training targets; official test RMSE, MAE and NASA asymmetric score use uncapped actual targets. Do not compare unlike evaluation protocols, tune on the test set, or claim performance until your own training finishes. Repeatedly choosing models based on the official test results would make the test no longer a truly untouched benchmark.
+
+Open the optional tracking UI in another terminal:
+```powershell
+python -m mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+This experiment uses local MLflow logging rather than automatic test-driven model promotion. For a quick diagnostic only, `--no-mlflow` skips tracking.
+
+## Start both services
+
+Terminal 1 (project root):
+```powershell
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+Terminal 2 (project root, activate the same venv):
+```powershell
+python -m streamlit run frontend/streamlit_app.py
+```
+Open http://localhost:8501 and choose an independently trained model when available. The bundled example contains engine 50 and eight consecutive input cycles. Uploaded files may be headed CSV, headerless CSV or whitespace TXT with 26 C-MAPSS columns. Use at least six consecutive cycles for the selected engine. API docs: http://localhost:8000/docs.
+
+For a different API address, set `$env:PREDICTIQ_API_URL` in the frontend terminal. Keep the API bound to localhost by default. This app has no user authentication; do not expose prediction history or uploads to untrusted networks without auth, limits, TLS and user isolation.
+
+## PostgreSQL (optional)
+
+SQLite requires no configuration. To switch history storage to your local PostgreSQL database, create a dedicated database and restricted database user in PostgreSQL, install requirements, and set the environment variable in the backend terminal before starting it. Example (replace placeholders; avoid committing real credentials):
+
+```powershell
+$env:PREDICTIQ_DATABASE_URL = "postgresql://USERNAME:PASSWORD@localhost:5432/predictiq"
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
+The application creates the prediction_history table using the configured database. SQLite and PostgreSQL histories are separate; existing data is not migrated automatically. Delete the environment variable to return to SQLite. If using SQLite, history defaults to runtime/history.sqlite3. A different path can be set via PREDICTIQ_HISTORY_PATH. Models can be relocated via PREDICTIQ_MODELS_DIR.
 
-#### 4. Model Training Pipeline
+## API
 
-```bash
-# Generate features
-python src/feature_engineering.py
+| Route | Description |
+|---|---|
+| GET /health | API liveness |
+| GET /models | Trusted local model filenames (without .pkl) |
+| POST /predict | JSON sensor columns |
+| POST /predict_from_uploaded_file | Sensor file |
+| GET /history | Stored prediction summaries |
+| GET /benchmarks | Independently trained evaluation reports |
 
-# Train, tune, and register models
-python src/train.py
-```
+## Tests and limitations
 
-### Configuration
+Run `python -m unittest discover -s tests -v`. Tests use synthetic sensor rows and a locally fitted toy Ridge pipeline, not the NASA benchmark. They check input handling, prediction alignment, provenance, persistence, reporting logic and training/evaluation on synthetic data. PostgreSQL and SHAP require separate smoke tests with real services/models; the supplied archive does not include a trained model, actual C-MAPSS metrics or a publicly deployed service. Predictions are point estimates, not uncertainty intervals. The UI's risk bands and consistency counter are illustrative only.
 
-Edit config.yaml to adjust all the paths and parameters :
+## Resume guidance
 
-```bash
-data:
-  dataset: "FD001"  # FD001, FD002, FD003, FD004
-  
-training:
-  n_trials: 50    # Optuna hyperparameter search trials
-  cv_folds: 5
-...  
-
-```
-### Launch app
-#### 1. Launch API Server
-
-```bash
-uvicorn app.main:app 
-```
-#### 2. Launch Streamlit Dashboard
-```bash
-cd frontend
-streamlit run streamlit_app.py
-```
-or 
-
-### Run API with Docker 
-You can easily launch the FastAPI backend using Docker Compose, which automatically handles building the image and mounting the necessary model files
-
-```bash
-docker-compose up --build
-```
-The API will be available at `http://localhost:8000`.
-
-
-
-### API Endpoints
-
-
-| Endpoint |Method | Description |
-|----------|-------|-------------|
-| `/predict`| `POST` | Predict RUL from raw JSON sensor data. Returns DataFrame and optional SHAP values. |
-| `/predict_from_uploaded_file` | `POST` | TXT/CSV file upload prediction |
-| `/models` | `GET` | Lists all production-ready models currently available in the local models/ directory (all champoion models). |
-
-
-> Note: Minimum 6 running cycles data required to generate rolling window and lag features.
+After completing and verifying training, describe the work as an extension of an open-source project. Cite actual evaluation numbers from your own benchmark JSON. Do not attribute upstream features or reported accuracy to your own development. Keep the original MIT copyright notice when publishing this fork.

@@ -1,13 +1,16 @@
 import pandas as pd
 import yaml
 import os
-from loguru import logger
+import logging
+logger = logging.getLogger(__name__)
+from pathlib import Path
+from src.data_schema import validate_sensor_frame
 
 
 
 
 def load_config():
-    with open("config.yaml", "r") as f:
+    with (Path(__file__).resolve().parents[1] / "config.yaml").open() as f:
         return yaml.safe_load(f)
 
 
@@ -19,7 +22,11 @@ def load_raw_data(config, ds_filename):
     raw_path = config["data"]["raw_path"]
     filepath = os.path.join(raw_path, f"{ds_filename}")
     
-    df = pd.read_csv(filepath, sep=r"\s+", header=None, names=cols_names)
+    df = pd.read_csv(filepath, sep=r"\s+", header=None)
+    if df.shape[1] != len(cols_names):
+        raise ValueError(f"Expected {len(cols_names)} columns in {filepath}, got {df.shape[1]}")
+    df.columns = cols_names
+    df = validate_sensor_frame(df, max_rows=10_000_000)
     logger.info(f"Load raw data's shape: {df.shape}")
     return df
 
@@ -88,8 +95,7 @@ def preprocess(ds_filename, config):
     df = load_raw_data(config, f"train_{ds_filename}.txt")
     df = compute_rul(df)
     df = clip_rul(df, config)
-    save_const_cols(df, config, ds_filename)
-    df = drop_low_variance_sensors(df, config, ds_filename)
+    # Keep all sensors so feature selection does not inspect validation engines.
     df = add_failure_label(df, config)
 
     logger.info("Data preprocessing COMPLETED...")

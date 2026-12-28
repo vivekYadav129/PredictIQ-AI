@@ -1,13 +1,12 @@
 import pandas as pd
 import yaml
 import os
-from src.data_preprocessing import preprocess
-from loguru import logger
+from src.data_preprocessing import preprocess, load_config
+import logging
+logger = logging.getLogger(__name__)
 
 
-def load_config():
-    with open("config.yaml", "r") as f:
-        return yaml.safe_load(f)
+
     
 
 
@@ -68,6 +67,7 @@ def add_rate_of_change(df, sensor_cols):
 
 
 def build_features(df, config):
+    df = df.sort_values(["engine_id", "cycle"]).reset_index(drop=True)
     sensor_cols = get_sensor_cols(df, config) 
     df = add_rolling_window_features(df, config, sensor_cols)
     df = add_lag_features(df, config, sensor_cols)
@@ -83,6 +83,7 @@ def build_features(df, config):
 
 def save_features_df(df, config, ds_filename):
     processed_path = config["data"]["processed_path"]
+    os.makedirs(processed_path, exist_ok=True)
     filepath = os.path.join(processed_path, f"train_{ds_filename}_processed.csv")
     df.to_csv(filepath, index=False)
     logger.info(f"Data saved: {filepath}")
@@ -112,4 +113,5 @@ def main():
 
 if __name__ == "__main__":
     
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     main()

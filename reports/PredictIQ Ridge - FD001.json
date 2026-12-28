@@ -1,0 +1,20 @@
+{
+  "model_name": "PredictIQ Ridge - FD001",
+  "dataset": "FD001",
+  "trained_at": "2026-12-28T02:38:43.001161+00:00",
+  "cv_rmse_capped_target": 16.578156018073525,
+  "training_engines": 100,
+  "training_rows": 20131,
+  "features": 235,
+  "cv_folds": 3,
+  "optimization_trials": 0,
+  "params": {
+    "alpha": 1.0
+  },
+  "test_engines": 100,
+  "test_rows": 12596,
+  "test_last_rmse": 17.125822284327384,
+  "test_last_mae": 13.653877901295452,
+  "test_last_nasa_score": 428.14736289214017,
+  "test_all_rmse": 54.76465082091876
+}
